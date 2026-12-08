@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="NVIDIA Coding Agent Lab: Nemotron served with vLLM on Modal GPUs, wired into Zed and OpenCode, with NVIDIA docs MCP, an InfiniBand lab and an on-prem target" width="100%">
+  <img src="docs/assets/banner.svg" alt="NVIDIA Coding Agent Lab: Nemotron served with vLLM on Modal GPUs, wired into Hermes Agent and OpenCode, with NVIDIA docs MCP, an InfiniBand lab and an on-prem target" width="100%">
 </p>
 
 <p align="center">
@@ -9,13 +9,14 @@
   <a href="https://modal.com"><img alt="Modal 1.6.2+" src="https://img.shields.io/badge/Modal-%E2%89%A51.6.2-62DE61"></a>
   <a href="https://www.python.org"><img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"></a>
   <a href="coder/README.md#7-nvidia-mcp-servers-and-skills"><img alt="NVIDIA docs MCP" src="https://img.shields.io/badge/MCP-NVIDIA%20docs-8B5CF6?logo=modelcontextprotocol&logoColor=white"></a>
-  <a href="coder/README.md#6-connecting-the-coding-agent"><img alt="Zed and OpenCode" src="https://img.shields.io/badge/editors-Zed%20%C2%B7%20OpenCode-084CCF"></a>
+  <a href="coder/README.md#6-connecting-the-coding-agent"><img alt="Hermes Agent and OpenCode" src="https://img.shields.io/badge/agents-Hermes%20%C2%B7%20OpenCode-084CCF"></a>
   <a href="coder/README.md#4-testing-the-endpoint"><img alt="Smoke test passed on 2026-11-17" src="https://img.shields.io/badge/smoke%20test-passed%202026--11--17-2E9E3E"></a>
 </p>
 
 A hands-on lab for running an **NVIDIA-specialised coding agent**: Nemotron models served
 with vLLM on [Modal](https://modal.com) serverless GPUs, wired into the
-[Zed](https://zed.dev) editor and [OpenCode](https://opencode.ai), with NVIDIA's own docs
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) desktop app and
+[OpenCode](https://opencode.ai), with NVIDIA's own docs
 available to the agent through MCP servers. Everything is built to move from a cloud lab to
 GPUs you own: the same container and flags run on-prem, and a multi-node InfiniBand lab
 rehearses the cluster setup.
@@ -33,7 +34,7 @@ rehearses the cluster setup.
 | [`coder/client.py`](coder/client.py) | Smoke test for any OpenAI-compatible endpoint: health, tool calling, streamed answer, throughput, automatic retry. |
 | [`coder/ib_bench.py`](coder/ib_bench.py) | NCCL all-reduce across 2 × 8 GPUs with RDMA on Modal Clusters, to prove InfiniBand (`NET/IB` + `GDRDMA`) before serving. |
 | [`coder/serve_cluster.py`](coder/serve_cluster.py) | Experimental: Nemotron 3 Ultra BF16 across two 8× H200 nodes (tensor parallel inside a node, pipeline parallel over RDMA). |
-| [`coder/zed/settings.json`](coder/zed/settings.json) | Zed providers (free NVIDIA API + your Modal endpoint) and the NVIDIA docs MCP servers. |
+| [`coder/hermes/config.yaml`](coder/hermes/config.yaml) | A Hermes Agent profile (desktop app, CLI): the free NVIDIA API by default, your Modal or on-prem endpoint one `/model` away, and the NVIDIA docs MCP servers. |
 | [`coder/opencode.json`](coder/opencode.json), [`coder/AGENTS.md`](coder/AGENTS.md) | OpenCode setup and the agent's role: an engineer for NVIDIA hardware on-prem. |
 | [`coder/onprem/docker-compose.yml`](coder/onprem/docker-compose.yml) | The same vLLM server on your own Blackwell GPU, air-gap ready. |
 | [`.mcp.json`](.mcp.json) | NVIDIA docs MCP servers for Claude Code. |
@@ -65,9 +66,19 @@ The full deployment guide, with costs, cold-start timings and a troubleshooting 
    CODER_URL=<printed url> python coder/client.py
    ```
 
-3. **In your editor.** Merge [`coder/zed/settings.json`](coder/zed/settings.json) into your
-   Zed settings, or copy `coder/opencode.json` and `coder/AGENTS.md` into a project for
-   OpenCode. Section 6 of the guide covers both.
+3. **In your coding agent.** Create a Hermes profile from
+   [`coder/hermes/config.yaml`](coder/hermes/config.yaml) and open the project in Hermes
+   Desktop, or copy `coder/opencode.json` and `coder/AGENTS.md` into a project for OpenCode.
+   Section 6 of the guide covers both.
+
+   ```bash
+   hermes profile create nvidia-lab
+   cp coder/hermes/config.yaml "$(hermes -p nvidia-lab config path)"
+   hermes -p nvidia-lab config migrate         # stamps the config for your Hermes version
+   # put NVIDIA_API_KEY (and, for Modal, CODER_URL + NEMOTRON_API_KEY) in the profile's .env:
+   hermes -p nvidia-lab config env-path
+   hermes -p nvidia-lab -z "Reply exactly HERMES_OK"   # one-shot check on the free API
+   ```
 
 ## Lessons from running it
 
@@ -89,16 +100,18 @@ The full deployment guide, with costs, cold-start timings and a troubleshooting 
   keep the URL private, or deploy with `CODER_PROXY_AUTH=1` so Modal's proxy refuses requests
   without a proxy token.
 - Model revisions are pinned: `--trust-remote-code` only runs the reviewed commit.
-- No keys in the repo or in editor settings: `.env` is git-ignored and editor keys are entered
-  in the UI.
+- No keys in the repo or in the agent config: `.env` is git-ignored, and Hermes reads its keys
+  from its own profile `.env`, outside the repo.
 - One container at most (`max_containers=1`), which also caps the bill.
 - On-prem: mirrored images and weights, `HF_HUB_OFFLINE=1`, no outbound calls at runtime.
 
 ## Status
 
-The single-GPU endpoint, the client, the Zed and OpenCode setups and the free API path were
-tested end to end. `ib_bench.py` and `serve_cluster.py` are written against Modal's multi-node
-API but have not been run yet.
+The single-GPU endpoint, the client, the OpenCode setup and the free API path were tested end
+to end. The Hermes profile was checked on 2026-12-08 with Hermes Agent 0.23.6 against a local
+stand-in for the endpoint: the `/model` short names, the endpoint key and the Modal proxy
+headers all reach the server. `ib_bench.py` and `serve_cluster.py` are written against Modal's
+multi-node API but have not been run yet.
 
-NVIDIA, Nemotron, Modal, vLLM, Hugging Face and Zed names and logos belong to their owners;
-they are used here only to identify the technologies.
+NVIDIA, Nemotron, Modal, vLLM, Hugging Face, Hermes Agent and Nous Research names and logos
+belong to their owners; they are used here only to identify the technologies.

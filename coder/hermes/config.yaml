@@ -1,0 +1,99 @@
+# Hermes Agent profile for this lab (Hermes Desktop, the `hermes` CLI and the TUI share it).
+# Install it as its own profile so your main Hermes setup stays as it is:
+#   hermes profile create nvidia-lab
+#   then copy this file to <Hermes home>/profiles/nvidia-lab/config.yaml
+#   and .env.example (repo root) to <Hermes home>/profiles/nvidia-lab/.env, and fill in the keys.
+# Hermes home: %LOCALAPPDATA%\hermes on Windows, ~/.hermes on Linux and macOS.
+# Never put keys in this file. Guide: coder/README.md, section 6.0.
+
+# Main model: the free build.nvidia.com API, no GPU to pay for.
+# Hermes' built-in `nvidia` provider reads NVIDIA_API_KEY.
+model:
+  provider: nvidia
+  default: nvidia/nemotron-3.5-super-vl-120b-a12b
+  # If tool calls from a vLLM endpoint show up as plain text with no tool run,
+  # turn streaming off (Hermes documents this for some vLLM parser combinations):
+  # streaming: false
+
+# Your own vLLM endpoints (OpenAI-compatible). Switch in a session with
+# `/model modal-super` or `/model onprem-super` (aliases below).
+providers:
+  # coder/serve.py on Modal: billed per second while the GPU runs.
+  nemotron-modal:
+    name: Nemotron on Modal (vLLM)
+    api: ${CODER_URL}/v1
+    key_env: NEMOTRON_API_KEY
+    transport: chat_completions
+    default_model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    # No model listing: any request that reaches the Modal URL starts the GPU,
+    # so opening the model picker must not call the endpoint.
+    discover_models: false
+    models:
+      nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4:
+        context_length: 262144
+      # Ultra: point CODER_URL at the nemotron-coder-ultra-b200 app first.
+      nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4:
+        context_length: 262144
+    # Only when the app was deployed with CODER_PROXY_AUTH=1: Modal's proxy then
+    # refuses requests without a proxy token, before any GPU starts.
+    # extra_headers:
+    #   Modal-Key: ${MODAL_KEY}
+    #   Modal-Secret: ${MODAL_SECRET}
+
+  # coder/onprem/docker-compose.yml on your own server.
+  nemotron-onprem:
+    name: Nemotron on-prem (vLLM)
+    api: http://localhost:8000/v1
+    key_env: NEMOTRON_API_KEY
+    transport: chat_completions
+    default_model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    discover_models: false
+    models:
+      nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4:
+        context_length: 262144
+
+# Short names for `/model <alias>` and `hermes chat --model <alias>`.
+model_aliases:
+  super-vl:
+    model: nvidia/nemotron-3.5-super-vl-120b-a12b
+    provider: nvidia
+  lightning:
+    model: nvidia/nemotron-3.5-lightning-30b-a3b
+    provider: nvidia
+  ultra:
+    # Free tier: expect a queue of a few minutes before the first token.
+    model: nvidia/nemotron-3-ultra-550b-a55b
+    provider: nvidia
+  modal-super:
+    model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    provider: custom:nemotron-modal
+  modal-ultra:
+    model: nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4
+    provider: custom:nemotron-modal
+  onprem-super:
+    model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    provider: custom:nemotron-onprem
+
+# Session titles on the fast model; every other side task uses the main model.
+auxiliary:
+  title_generation:
+    provider: nvidia
+    model: nvidia/nemotron-3.5-lightning-30b-a3b
+
+# NVIDIA docs MCP servers. Checked on 2026-12-08: the CUDA server asks for an
+# NVIDIA Developer sign-in; Dynamo, AIPerf and Guardrails answer 404, so they stay
+# listed but switched off. Until they answer again, the agent can read
+# https://docs.nvidia.com/<product>/llms.txt (coder/README.md, section 7.1).
+mcp_servers:
+  nvidia-cuda-docs:
+    url: https://api.copilot.nsight.ngc.nvidia.com/mcp/cuda-docs
+    auth: oauth
+  nvidia-dynamo-docs:
+    url: https://docs.nvidia.com/dynamo/_mcp/server
+    enabled: false
+  nvidia-aiperf-docs:
+    url: https://docs.nvidia.com/aiperf/_mcp/server
+    enabled: false
+  nvidia-guardrails-docs:
+    url: https://docs.nvidia.com/nemo/guardrails/_mcp/server
+    enabled: false

@@ -24,8 +24,8 @@ Security: vLLM itself checks the key on /v1/* only, so coder/auth.py is loaded a
 middleware and requires it on every route except /health. With the default
 unauthenticated=True, Modal's proxy still starts a GPU for any request that reaches the URL,
 key or not; CODER_PROXY_AUTH=1 makes the proxy refuse requests without a Modal proxy token
-(Modal-Key / Modal-Secret headers) before a container starts. Editors that cannot send extra
-headers (Zed) then cannot reach the endpoint; client.py and OpenCode can.
+(Modal-Key / Modal-Secret headers) before a container starts. Clients that cannot send extra
+headers then cannot reach the endpoint; client.py, Hermes and OpenCode can.
 """
 
 import os

@@ -25,7 +25,8 @@ not stop at advice.
 
 - Look up exact flags, versions and container tags in the NVIDIA docs MCP servers
   (nvidia-cuda-docs, nvidia-dynamo-docs, nvidia-aiperf-docs, nvidia-guardrails-docs) instead of
-  recalling them; versions move every month.
+  recalling them; versions move every month. When a server is switched off or does not answer,
+  read the product's `https://docs.nvidia.com/<product>/llms.txt` and its Markdown pages instead.
 - On-prem means offline: pin container tags and model revisions, mirror images to a local
   registry, pre-download weights to a shared volume, never rely on a public URL at runtime.
 - Secrets (HF tokens, NGC keys, API keys) come from the environment or a secret store, never

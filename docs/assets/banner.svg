@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
 <title id="t">NVIDIA Coding Agent Lab</title>
-<desc id="d">Banner: the lab's architecture in miniature (Zed and OpenCode, the free NVIDIA API, the NVIDIA docs MCP servers, vLLM serving Nemotron 3 on Modal GPUs, the InfiniBand lab and the on-prem target) next to the project title and its technologies.</desc>
+<desc id="d">Banner: the lab's architecture in miniature (Hermes Agent and OpenCode, the free NVIDIA API, the NVIDIA docs MCP servers, vLLM serving Nemotron 3 on Modal GPUs, the InfiniBand lab and the on-prem target) next to the project title and its technologies.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b100d"/><stop offset="0.55" stop-color="#0f1712"/><stop offset="1" stop-color="#132211"/></linearGradient>
 <radialGradient id="glow" cx="0.76" cy="0.5" r="0.45"><stop offset="0" stop-color="#76b900" stop-opacity="0.28"/><stop offset="1" stop-color="#76b900" stop-opacity="0"/></radialGradient>
@@ -46,7 +46,7 @@ text { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; 
 <text class="kicker" x="64" y="98">NEMOTRON · vLLM · MODAL · ON-PREM</text>
 <text class="title" x="62" y="162"><tspan class="accent">NVIDIA</tspan> Coding Agent Lab</text>
 <text class="tag" x="64" y="208">Nemotron served with vLLM on Modal serverless GPUs,</text>
-<text class="tag" x="64" y="236">wired into Zed and OpenCode, ready to move on-prem.</text>
+<text class="tag" x="64" y="236">wired into Hermes and OpenCode, ready to move on-prem.</text>
 
 <g transform="translate(64 266)">
   <rect x="0" y="0" width="186" height="34" rx="17" fill="#76b900" fill-opacity="0.16" stroke="#76b900" stroke-opacity="0.7"/>
@@ -73,8 +73,8 @@ text { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; 
 
 <g class="node">
   <rect x="812" y="52" width="160" height="50" rx="12" stroke="#6f9bf0"/>
-  <text class="nt" x="828" y="76">Zed · OpenCode</text>
-  <text class="ns" x="828" y="93">your editor</text>
+  <text class="nt" x="826" y="76" style="font-size: 14px">Hermes · OpenCode</text>
+  <text class="ns" x="826" y="93">your coding agent</text>
 </g>
 <g class="node">
   <rect x="1072" y="52" width="176" height="50" rx="12" stroke="#8ccb2a"/>

@@ -6,7 +6,7 @@ to drive a coding agent specialized in deploying AI on on-prem NVIDIA hardware
 runs on Modal for the lab, then on your own servers.
 
 ```
- OpenCode / Aider / Continue          NVIDIA docs MCP (CUDA, Dynamo, AIPerf, Guardrails)
+ Hermes / OpenCode / Aider            NVIDIA docs MCP (CUDA, Dynamo, AIPerf, Guardrails)
             |  OpenAI API + tool calls          ^
             v                                   |
    Modal  ── vLLM 0.28 ── Nemotron 3 Super / Ultra (NVFP4, prefix cache)
@@ -40,7 +40,7 @@ runs on Modal for the lab, then on your own servers.
 | [client.py](client.py) | **local Python script** | `python coder/client.py` (**not** `modal run`) | Test: health, tool call, code answer, throughput |
 | [ib_bench.py](ib_bench.py) | Modal app | `modal run coder/ib_bench.py` | 2-node NCCL all-reduce benchmark over RDMA/InfiniBand |
 | [serve_cluster.py](serve_cluster.py) | Modal app | `modal deploy coder/serve_cluster.py` | Ultra BF16 on 2 nodes × 8 H200 over RDMA (experimental) |
-| [zed/settings.json](zed/settings.json) | Zed config | merged into your Zed settings | Free NVIDIA API + Modal endpoint + NVIDIA MCP (section 6.0) |
+| [hermes/config.yaml](hermes/config.yaml) | Hermes Agent profile | copied into a Hermes profile | Free NVIDIA API by default, Modal and on-prem endpoints, NVIDIA MCP (section 6.0) |
 | [opencode.json](opencode.json) + [AGENTS.md](AGENTS.md) | agent config | copied into your project | Free NVIDIA API by default, Modal model as an option + NVIDIA MCP + on-prem specialist prompt |
 | [onprem/docker-compose.yml](onprem/docker-compose.yml) | Docker | `docker compose -f ... up -d` | The same server on your machine |
 | [../.mcp.json](../.mcp.json) | Claude Code config | automatic in this repo | NVIDIA MCP for Claude Code |
@@ -219,7 +219,7 @@ Every start is then a load-only start.
 | `SCALEDOWN_WINDOW` | `5 * MINUTES` | How long the GPU stays warm after the last request |
 | `max_containers` | `1` | Caps the bill: a single replica |
 | `CODER_MTP` (deploy-time variable) | `0` | MTP speculative decoding, off by default because it crashes vLLM 0.28 on RTX PRO 6000 (section 10.1). `CODER_MTP=1 modal deploy coder/serve.py` to try it again with a newer vLLM image |
-| `CODER_PROXY_AUTH` (deploy-time variable) | `0` | `1` = Modal's proxy also requires a proxy token (`Modal-Key`/`Modal-Secret` headers), so requests without one never start a GPU. `client.py` reads `MODAL_KEY`/`MODAL_SECRET`; OpenCode can send them with provider `headers`; Zed cannot, so keep `0` for Zed |
+| `CODER_PROXY_AUTH` (deploy-time variable) | `0` | `1` = Modal's proxy also requires a proxy token (`Modal-Key`/`Modal-Secret` headers), so requests without one never start a GPU. `client.py` reads `MODAL_KEY`/`MODAL_SECRET`; Hermes sends them with `extra_headers` (section 6.0); OpenCode can send them with provider `headers`. Clients that only send a bearer key need `0` |
 | `TIERS[...]["revision"]` | pinned commits | Hugging Face commit of each checkpoint: `--trust-remote-code` only runs reviewed code. Update it deliberately |
 | `TIERS[...]["args"]` | official recipes | vLLM flags (context, `--max-num-seqs`, MTP...), identical to the [vLLM recipe](https://recipes.vllm.ai/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4) for RTX Pro 6000 |
 
@@ -345,38 +345,69 @@ modal app stop nemotron-coder-super-rtx          # stops everything, the URL no 
 
 ## 6. Connecting the coding agent
 
-### 6.0 Zed
+### 6.0 Hermes Desktop (Hermes Agent)
 
-Zed talks to any OpenAI-compatible server. The `coder/zed/settings.json` file contains the
-blocks to merge into your Zed settings (Windows: `%APPDATA%\Zed\settings.json`,
-Linux/macOS: `~/.config/zed/settings.json`):
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT licence) is an
+open-source agent with a desktop app, a CLI and a TUI that share one configuration. It has a
+built-in `nvidia` provider for build.nvidia.com, accepts any OpenAI-compatible endpoint, and
+NVIDIA publishes a [playbook](https://build.nvidia.com/playbooks/hermes-agent/overview) for
+running it on Nemotron. [hermes/config.yaml](hermes/config.yaml) is a complete profile for this lab:
 
-- `language_models.openai_compatible.nvidia`: the free build.nvidia.com API
-  (Nemotron 3.5 Super-VL, Lightning, Ultra).
-- `language_models.openai_compatible.nemotron-modal`: your Modal endpoint (replace
-  `<workspace>`, keep `/v1` at the end).
-- `context_servers`: the NVIDIA docs MCP servers (CUDA, Dynamo, AIPerf).
-- `agent.default_model`: the agent's default model (optional).
+| Block | What it sets |
+|---|---|
+| `model` | The free build.nvidia.com API with Nemotron 3.5 Super-VL (key `NVIDIA_API_KEY`) |
+| `providers.nemotron-modal` | Your Modal endpoint, `${CODER_URL}/v1` with the key `NEMOTRON_API_KEY`. Model listing is off, so opening the model picker never wakes the GPU |
+| `providers.nemotron-onprem` | The server from `onprem/docker-compose.yml`, `http://localhost:8000/v1` |
+| `model_aliases` | Short names: `super-vl`, `lightning`, `ultra` (free API), `modal-super`, `modal-ultra`, `onprem-super` |
+| `auxiliary.title_generation` | Session titles on Lightning; other side tasks use the main model |
+| `mcp_servers` | The NVIDIA docs MCP servers; Dynamo, AIPerf and Guardrails are switched off while they answer 404 (section 7.1) |
 
-API keys, never in `settings.json`: Agent panel → settings → `nvidia` provider →
-paste the `nvapi-...` key; `nemotron-modal` provider → paste your `NEMOTRON_API_KEY`.
-Alternative: environment variables `NVIDIA_API_KEY` and `NEMOTRON_MODAL_API_KEY` (the name
-comes from the provider identifier), set on the **Windows** side if Zed runs on Windows:
-variables from the WSL terminal do not reach it.
+Install it once, as its own profile, so your other Hermes settings, sessions and memory stay
+as they are:
+
+```bash
+hermes profile create nvidia-lab
+cp coder/hermes/config.yaml "$(hermes -p nvidia-lab config path)"
+hermes -p nvidia-lab config migrate       # stamps the config for your Hermes version (answer N to new keys)
+hermes -p nvidia-lab config env-path      # the profile's .env: add the lines from .env.example
+hermes -p nvidia-lab -z "Reply exactly HERMES_OK"
+```
+
+Windows (PowerShell); the profile lives in `%LOCALAPPDATA%\hermes\profiles\nvidia-lab`:
+
+```powershell
+hermes profile create nvidia-lab
+Copy-Item coder\hermes\config.yaml (hermes -p nvidia-lab config path)
+hermes -p nvidia-lab config migrate
+notepad (hermes -p nvidia-lab config env-path)
+```
+
+Keys never go in `config.yaml` or in the repo. They go in the profile's `.env`:
+`NVIDIA_API_KEY` for the free API (Hermes Desktop can also store it under **Settings →
+Providers**), `CODER_URL` and `NEMOTRON_API_KEY` for Modal, and `MODAL_KEY` / `MODAL_SECRET`
+only with `CODER_PROXY_AUTH=1`. Variables exported in a terminal are not enough: the Hermes
+gateway behind the desktop app reads `${CODER_URL}` and the keys from the profile's `.env`.
 
 Usage:
 
-1. Open the Agent panel and pick the model in the selector: "Nemotron 3.5 Super-VL
-   (NVIDIA API, free)" for coding, "Lightning" for quick answers.
-2. The Modal model only answers once the GPU has started: the first message after a pause
-   waits 2 to 3 min (503 during the cold start). Reserve it for lab tests, then
-   `modal app stop nemotron-coder-super-rtx`.
-3. The MCP tools appear in the Agent panel; the CUDA MCP asks for an NVIDIA Developer
-   sign-in the first time.
-4. Project rules: Zed reads `AGENTS.md` at the project root. Copying `coder/AGENTS.md` into
-   a project gives the agent the role of an NVIDIA on-prem engineer.
+1. Start Hermes Desktop and pick `nvidia-lab` in the profile rail at the foot of the sidebar;
+   `hermes desktop --cwd /path/to/project` opens it on a project directory.
+2. The default model is the free Super-VL. Switch with the composer's model picker or
+   `/model <alias>`: `lightning` for quick answers, `modal-super` for your GPU endpoint (the
+   first message after a pause waits 2 to 3 min while the GPU starts, then
+   `modal app stop nemotron-coder-super-rtx` when you are done), `onprem-super` for your own
+   server.
+3. With `CODER_PROXY_AUTH=1`, uncomment `extra_headers` in the `nemotron-modal` block: Hermes
+   then sends the Modal proxy token, so requests without it never start a GPU.
+4. The CUDA MCP asks for an NVIDIA Developer sign-in the first time it is used;
+   `hermes -p nvidia-lab mcp list` shows which servers are on.
+5. Project rules: Hermes reads `AGENTS.md` from the project. Copy `coder/AGENTS.md` into a
+   project to give the agent its role of NVIDIA on-prem engineer.
+6. If a vLLM endpoint returns tool calls as plain text and no tool runs, uncomment
+   `streaming: false` under `model`: Hermes documents this fix for some vLLM tool-call and
+   reasoning parser combinations.
 
-### 6.1 OpenCode (recommended)
+### 6.1 OpenCode
 
 This is the harness NVIDIA uses to measure Nemotron on SWE-bench.
 
@@ -395,7 +426,8 @@ opencode
 - For Ultra, select `Nemotron 3 Ultra (Modal)` **and** point `CODER_URL` at the URL of the
   `nemotron-coder-ultra-b200` app.
 - The NVIDIA MCP servers are declared in the `mcp` section; the CUDA MCP asks for an
-  NVIDIA Developer sign-in on the first call.
+  NVIDIA Developer sign-in on the first call, and Dynamo, AIPerf and Guardrails are switched off
+  (`"enabled": false`) while they answer 404 (section 7.1).
 - `AGENTS.md` gives the agent its role as an NVIDIA on-prem engineer and forces it to check flags
   and versions in the MCP servers rather than from memory.
 
@@ -416,10 +448,13 @@ aider --openai-api-base $CODER_URL/v1 --openai-api-key $NEMOTRON_API_KEY \
 
 Continue / Cline / Roo: "OpenAI compatible" provider with the three values above.
 
+Zed still works as an OpenAI-compatible client with these values, but it sends only the bearer
+key, so deploy without `CODER_PROXY_AUTH` for it.
+
 ### 6.3 Claude Code
 
 Claude Code speaks the Anthropic Messages API, not the OpenAI API: it needs a translation proxy
-(LiteLLM) in front of vLLM. Possible, but OpenCode is the direct path.
+(LiteLLM) in front of vLLM. Possible, but Hermes and OpenCode are the direct paths.
 
 ## 7. NVIDIA MCP servers and skills
 
@@ -434,14 +469,19 @@ Claude Code speaks the Anthropic Messages API, not the OpenAI API: it needs a tr
 | Brev | `https://docs.nvidia.com/brev/_mcp/server` | NVIDIA GPU cloud (disabled by default in `opencode.json`) |
 | NemoClaw, Infra Controller | `https://docs.nvidia.com/{nemoclaw,infra-controller}/_mcp/server` | As needed |
 
-**Status on 2026-11-17:** the Dynamo, AIPerf and Guardrails servers answered `404` to MCP requests,
-although NVIDIA's own pages (for example the Guardrails
+**Status on 2026-12-08** (same as on 2026-11-17): the Dynamo, AIPerf and Guardrails servers
+answer `404` to MCP requests, although NVIDIA's own pages (for example the Guardrails
 [use with an AI agent](https://docs.nvidia.com/nemo/guardrails/latest/get-started/use-with-ai-agent)
-page) still list these URLs; Brev answered normally and the CUDA server asks for a sign-in. The
-configs keep the official URLs; until they answer again, use the `llms.txt` route below.
+page) still list these URLs; Brev answers normally and the CUDA server asks for a sign-in. The
+Hermes and OpenCode configs keep the official URLs but switch those three off
+(`enabled: false`); turn them back on when they answer again. Until then, use the `llms.txt`
+route below, which answers for all four products.
 
+- **Hermes**: `mcp_servers` in [hermes/config.yaml](hermes/config.yaml);
+  `hermes -p nvidia-lab mcp list` shows which ones are on.
 - **Claude Code**: `.mcp.json` at the repo root declares them; Claude Code offers to
-  enable them when you open the project. Global install:
+  enable them when you open the project (it has no per-server off switch in that file, so the
+  three servers above fail to connect until NVIDIA brings them back). Global install:
   `claude mcp add --scope user --transport http nvidia-cuda-docs https://api.copilot.nsight.ngc.nvidia.com/mcp/cuda-docs`
 - **Without MCP**: all NVIDIA docs on Fern expose `/llms.txt` and a Markdown version
   of each page (append `.md` to the URL), for example https://docs.nvidia.com/dynamo/llms.txt.
@@ -673,3 +713,9 @@ modal app logs nemotron-coder-super-rtx --since 2h --search "speculative_config"
   `--revision`, `--headless`), [vLLM parallelism and scaling](https://docs.vllm.ai/en/stable/serving/parallelism_scaling/),
   [Modal servers](https://modal.com/docs/guide/servers) and [proxy auth tokens](https://modal.com/docs/guide/webhook-proxy-auth),
   [CVE-2026-48746](https://nvd.nist.gov/vuln/detail/cve-2026-48746) (vLLM auth bypass, fixed in 0.22.0: the v0.28.0 image used here is not affected)
+- Checked on 2026-12-08 with Hermes Agent 0.23.6: [NVIDIA playbook for Hermes Agent](https://build.nvidia.com/playbooks/hermes-agent/overview),
+  Hermes [providers](https://hermes-agent.nousresearch.com/docs/integrations/providers) (built-in `nvidia`
+  provider, named custom providers with `key_env`, `extra_headers`, `discover_models`),
+  [profiles](https://hermes-agent.nousresearch.com/docs/user-guide/profiles),
+  [MCP](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) (`enabled: false`, `auth: oauth`) and
+  [desktop app](https://hermes-agent.nousresearch.com/docs/user-guide/desktop)
