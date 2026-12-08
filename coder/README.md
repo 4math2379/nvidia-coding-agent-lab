@@ -399,8 +399,9 @@ Usage:
    server.
 3. With `CODER_PROXY_AUTH=1`, uncomment `extra_headers` in the `nemotron-modal` block: Hermes
    then sends the Modal proxy token, so requests without it never start a GPU.
-4. The CUDA MCP asks for an NVIDIA Developer sign-in the first time it is used;
-   `hermes -p nvidia-lab mcp list` shows which servers are on.
+4. The CUDA MCP needs an NVIDIA Developer sign-in once, from a terminal (the desktop app
+   cannot open it): `hermes -p nvidia-lab mcp login nvidia-cuda-docs`. Until then Hermes
+   skips that server. `hermes -p nvidia-lab mcp list` shows which servers are on.
 5. Project rules: Hermes reads `AGENTS.md` from the project. Copy `coder/AGENTS.md` into a
    project to give the agent its role of NVIDIA on-prem engineer.
 6. If a vLLM endpoint returns tool calls as plain text and no tool runs, uncomment

@@ -108,10 +108,11 @@ The full deployment guide, with costs, cold-start timings and a troubleshooting 
 ## Status
 
 The single-GPU endpoint, the client, the OpenCode setup and the free API path were tested end
-to end. The Hermes profile was checked on 2026-12-08 with Hermes Agent 0.23.6 against a local
-stand-in for the endpoint: the `/model` short names, the endpoint key and the Modal proxy
-headers all reach the server. `ib_bench.py` and `serve_cluster.py` are written against Modal's
-multi-node API but have not been run yet.
+to end. The Hermes profile was tested on 2026-12-08 with Hermes Agent 0.23.6: on the free API,
+Super-VL and Lightning answer and Super-VL runs a terminal tool call; against a local stand-in
+for the Modal endpoint, the `/model` short names, the endpoint key and the Modal proxy headers
+all reach the server. Hermes has not yet been run against a live Modal GPU. `ib_bench.py` and
+`serve_cluster.py` are written against Modal's multi-node API but have not been run yet.
 
 NVIDIA, Nemotron, Modal, vLLM, Hugging Face, Hermes Agent and Nous Research names and logos
 belong to their owners; they are used here only to identify the technologies.
