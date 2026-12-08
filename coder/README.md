@@ -391,7 +391,11 @@ gateway behind the desktop app reads `${CODER_URL}` and the keys from the profil
 Usage:
 
 1. Start Hermes Desktop and pick `nvidia-lab` in the profile rail at the foot of the sidebar;
-   `hermes desktop --cwd /path/to/project` opens it on a project directory.
+   `hermes desktop --cwd /path/to/project` opens it on a project directory. If the app is also
+   connected to a Hermes Cloud agent, first switch the gateway selector in the Sessions sidebar
+   to this computer, or set **Settings → Gateways → Primary gateway → Connection mode** to
+   Local: the profile lives on this computer, and opened on a cloud gateway it shows
+   "Profile 'nvidia-lab' does not exist on this backend" and no models.
 2. The default model is the free Super-VL. Switch with the composer's model picker or
    `/model <alias>`: `lightning` for quick answers, `modal-super` for your GPU endpoint (the
    first message after a pause waits 2 to 3 min while the GPU starts, then
