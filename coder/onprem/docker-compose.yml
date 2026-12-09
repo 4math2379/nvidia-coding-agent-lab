@@ -1,22 +1,32 @@
-# The same coder endpoint as coder/serve.py (tier super-rtx / super-b200), on a machine you own.
+# The same coder endpoint as coder/serve.py (tier supervl-rtx), on a machine you own.
 #
-# Needs: NVIDIA driver >= 575, Docker + NVIDIA Container Toolkit, one Blackwell GPU with >= 96 GB
-# (RTX PRO 6000, B200, GB10/DGX Spark). On Hopper use the FP8 checkpoint with TP=4 instead.
+# Needs: Docker + NVIDIA Container Toolkit, an NVIDIA driver recent enough for the image's CUDA
+# version, and one GPU from the model card: RTX PRO 6000 96 GB, H200, B200/GB200 or DGX Spark
+# (2x H100: set --tensor-parallel-size=2).
 #
 #   export HF_TOKEN=hf_xxx NEMOTRON_API_KEY=$(openssl rand -hex 32)
 #   docker compose -f coder/onprem/docker-compose.yml up -d
 #   CODER_URL=http://localhost:8000 python coder/client.py
+#   CODER_URL=http://localhost:8000 python coder/load_test.py     # sessions per GPU
 #
 # Air-gapped: pull the image and run `hf download <model> --revision <pinned commit below>` once on
 # a connected machine, copy the image (docker save/load or a local registry) and the hf-cache
-# volume, then set HF_HUB_OFFLINE=1.
+# volume, then set HF_HUB_OFFLINE=1. Checklist: coder/README.md, section 9.4.
 #
 # Every route needs the key (coder/auth.py, mounted below), except /health. To keep the port off
 # the network, publish it as "127.0.0.1:8000:8000".
+#
+# Other models, same file (flags as in the matching TIERS entry of coder/serve.py):
+#   Nemotron 3 Super: image v0.28.0-ubuntu2404, nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4 at
+#     ff433f5493e25d631c9f12b5d55c674229923d02, no --language-model-only, --max-num-seqs=8,
+#     --mamba-ssm-cache-dtype=float32
+#   Devstral Small 2 (Apache 2.0): mistralai/Devstral-Small-2-24B-Instruct-2512 at
+#     d9ff3a2e073c5593f4d4fef4513eb067e862839f, --max-model-len=131072, --tool-call-parser=mistral,
+#     and drop --trust-remote-code, --reasoning-parser, --language-model-only and the --mamba-* lines
 
 services:
   vllm:
-    image: vllm/vllm-openai:v0.28.0-ubuntu2404
+    image: vllm/vllm-openai:v0.32.0-ubuntu2404   # Nemotron 3.5 needs vLLM >= 0.31
     restart: unless-stopped
     ipc: host
     ulimits:
@@ -32,8 +42,6 @@ services:
       HF_TOKEN: ${HF_TOKEN:-}
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
       VLLM_API_KEY: ${NEMOTRON_API_KEY:?set NEMOTRON_API_KEY}
-      VLLM_FLOAT32_MATMUL_PRECISION: high
-      VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
       SAFETENSORS_FAST_GPU: "1"
       PYTHONPATH: /opt/coder
     deploy:
@@ -44,26 +52,28 @@ services:
               count: 1
               capabilities: [gpu]
     command:
-      - nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+      - nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
       # Same pinned commit as coder/serve.py: --trust-remote-code then runs reviewed code only.
-      - --revision=ff433f5493e25d631c9f12b5d55c674229923d02
-      - --tokenizer-revision=ff433f5493e25d631c9f12b5d55c674229923d02
-      - --served-model-name=nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+      - --revision=ae1368329b1fc76b71534c5d04b87b35d9cc6e15
+      - --tokenizer-revision=ae1368329b1fc76b71534c5d04b87b35d9cc6e15
+      - --served-model-name=nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
       - --host=0.0.0.0
       - --port=8000
       - --middleware=auth.BearerEverywhere
       - --trust-remote-code
       - --tensor-parallel-size=1
+      # Text only: without the vision encoder, one RTX PRO 6000 keeps room for a 256k context
+      # and 16 parallel requests (measured: coder/README.md, section 4.4). With images, the vLLM
+      # recipe for this card allows 16,384 tokens; use an H200 or B200 for images.
+      - --language-model-only
       - --max-model-len=262144
       - --gpu-memory-utilization=0.92
-      - --max-num-seqs=8
+      - --max-num-seqs=16
       - --max-num-batched-tokens=16384
       - --kv-cache-dtype=fp8
       - --mamba-cache-mode=align
-      - --mamba-ssm-cache-dtype=float32
-      # MTP speculative decoding is off, as in serve.py: with vLLM 0.28 on an RTX PRO 6000 it
-      # crashed the engine at the first speculative step (Xid 31). To try it on another GPU or
-      # a newer image, add: --speculative-config={"method":"mtp","num_speculative_tokens":3}
+      # MTP speculative decoding is off by default, as in serve.py. To try it, add:
+      # --speculative-config={"method":"mtp","num_speculative_tokens":5}
       - --enable-prefix-caching
       - --enable-chunked-prefill
       - --reasoning-parser=nemotron_v3

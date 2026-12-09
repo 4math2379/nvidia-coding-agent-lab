@@ -1,12 +1,14 @@
-"""Nemotron 3 coding agent backend on Modal: an OpenAI-compatible vLLM endpoint.
+"""Coding agent backend on Modal: an OpenAI-compatible vLLM endpoint (Nemotron, or Devstral).
 
 Pick a tier with CODER_TIER (read at deploy time, each tier is its own Modal app):
 
-  super-rtx    Nemotron 3 Super 120B-A12B NVFP4 on 1x RTX PRO 6000   ~$3.03/h  (default, cheapest)
-  super-b200   Nemotron 3 Super 120B-A12B NVFP4 on 1x B200           ~$6.25/h  (faster, more sessions)
-  ultra-b200   Nemotron 3 Ultra 550B-A55B NVFP4 on 4x B200           ~$25/h    (SWE-bench Verified ~70%)
+  supervl-rtx   Nemotron 3.5 Super-VL 120B-A12B NVFP4 on 1x RTX PRO 6000 ~$3.03/h  (default; text only, OpenMDW licence)
+  super-rtx     Nemotron 3 Super 120B-A12B NVFP4 on 1x RTX PRO 6000      ~$3.03/h  (the previous default, vLLM 0.28)
+  devstral-rtx  Mistral Devstral Small 2 24B on 1x RTX PRO 6000          ~$3.03/h  (Apache 2.0, French model)
+  super-b200    Nemotron 3 Super 120B-A12B NVFP4 on 1x B200              ~$6.25/h  (faster, more sessions)
+  ultra-b200    Nemotron 3 Ultra 550B-A55B NVFP4 on 4x B200              ~$25/h    (SWE-bench Verified ~70%)
 
-  modal deploy coder/serve.py                          # super-rtx
+  modal deploy coder/serve.py                          # supervl-rtx
   CODER_TIER=ultra-b200 modal deploy coder/serve.py    # PowerShell: $env:CODER_TIER="ultra-b200"
   CODER_MTP=1 modal deploy coder/serve.py              # with speculative decoding (see MTP below)
   CODER_PROXY_AUTH=1 modal deploy coder/serve.py       # Modal proxy auth too (see Security below)
@@ -37,25 +39,33 @@ import modal
 
 MINUTES = 60  # seconds
 
-# Flags from the vLLM recipes / model cards (recipes.vllm.ai, huggingface.co/nvidia).
-COMMON_ARGS = [
-    "--trust-remote-code",
+# Flags from the vLLM recipes / model cards (recipes.vllm.ai, huggingface.co/nvidia, mistralai).
+BASE_ARGS = [
     "--kv-cache-dtype", "fp8",
     "--enable-prefix-caching",  # agents resend the same long prefix every turn
     "--enable-chunked-prefill",
-    "--reasoning-parser", "nemotron_v3",
     "--enable-auto-tool-choice",
-    "--tool-call-parser", "qwen3_coder",
 ]
+FAMILY_ARGS = {
+    # Nemotron ships its own model code (hence the pinned revisions) and reasoning parser.
+    "nemotron": ["--trust-remote-code", "--reasoning-parser", "nemotron_v3", "--tool-call-parser", "qwen3_coder"],
+    # Devstral: Mistral's own tool-call format, no reasoning parser, no remote code.
+    "mistral": ["--tool-call-parser", "mistral"],
+}
 
-# Each tier pins the model revision (Hugging Face commit, checked 2026-11-17): with
-# --trust-remote-code, an unpinned start would run whatever code is on the repo's main branch.
-# startup_minutes covers the first start (download + load + compile, see coder/README.md 3.3);
-# run download_weights first to make every start a load-only start.
+VLLM_028 = "vllm/vllm-openai:v0.28.0-ubuntu2404"
+VLLM_032 = "vllm/vllm-openai:v0.32.0-ubuntu2404"  # Nemotron 3.5 needs vLLM >= 0.31
+
+# Each tier pins the model revision (Hugging Face commit, checked 2026-11-17, 3.5 and Devstral on
+# 2026-12-09): with --trust-remote-code, an unpinned start would run whatever code is on the
+# repo's main branch. startup_minutes covers the first start (download + load + compile, see
+# coder/README.md 3.3); run download_weights first to make every start a load-only start.
 TIERS = {
     "super-rtx": {
         "model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
         "revision": "ff433f5493e25d631c9f12b5d55c674229923d02",
+        "family": "nemotron",
+        "image": VLLM_028,
         "gpu": "RTX-PRO-6000",
         "target_inputs": 8,
         "startup_minutes": 40,
@@ -71,9 +81,49 @@ TIERS = {
         ],
         "env": {"VLLM_FLOAT32_MATMUL_PRECISION": "high", "VLLM_ALLOW_LONG_MAX_MODEL_LEN": "1"},
     },
+    # Text only (--language-model-only): without the vision encoder the card keeps room for a
+    # 256k context. The vLLM recipe for one RTX PRO 6000 with images allows 16k tokens only.
+    "supervl-rtx": {
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
+        "revision": "ae1368329b1fc76b71534c5d04b87b35d9cc6e15",
+        "family": "nemotron",
+        "image": VLLM_032,
+        "gpu": "RTX-PRO-6000",
+        "target_inputs": 16,
+        "startup_minutes": 40,
+        "args": [
+            "--tensor-parallel-size", "1",
+            "--language-model-only",
+            "--max-model-len", "262144",
+            "--gpu-memory-utilization", "0.92",
+            "--max-num-seqs", "16",
+            "--max-num-batched-tokens", "16384",
+            "--mamba-cache-mode", "align",
+            "--speculative-config", '{"method":"mtp","num_speculative_tokens":5}',
+        ],
+        "env": {},
+    },
+    "devstral-rtx": {
+        "model": "mistralai/Devstral-Small-2-24B-Instruct-2512",
+        "revision": "d9ff3a2e073c5593f4d4fef4513eb067e862839f",
+        "family": "mistral",
+        "image": VLLM_032,
+        "gpu": "RTX-PRO-6000",
+        "target_inputs": 16,
+        "startup_minutes": 30,
+        "args": [
+            "--tensor-parallel-size", "1",
+            "--max-model-len", "131072",
+            "--gpu-memory-utilization", "0.92",
+            "--max-num-seqs", "16",
+        ],
+        "env": {},
+    },
     "super-b200": {
         "model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
         "revision": "ff433f5493e25d631c9f12b5d55c674229923d02",
+        "family": "nemotron",
+        "image": VLLM_028,
         "gpu": "B200",
         "target_inputs": 32,
         "startup_minutes": 40,
@@ -91,6 +141,8 @@ TIERS = {
     "ultra-b200": {
         "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4",  # ~330 GB of weights
         "revision": "02462641f13d3af838b904f48195b9bb8a1e4ebc",
+        "family": "nemotron",
+        "image": VLLM_028,
         "gpu": "B200:4",
         "target_inputs": 16,
         "startup_minutes": 75,  # first start: 15-40 min download + 5-10 min load, plus warmup
@@ -112,7 +164,7 @@ TIERS = {
     },
 }
 
-TIER_NAME = os.environ.get("CODER_TIER", "super-rtx")
+TIER_NAME = os.environ.get("CODER_TIER", "supervl-rtx")
 if TIER_NAME not in TIERS:
     raise ValueError(f"CODER_TIER={TIER_NAME!r}: choose one of {', '.join(TIERS)}")
 TIER = TIERS[TIER_NAME]
@@ -128,13 +180,14 @@ PROXY_AUTH = os.environ.get("CODER_PROXY_AUTH", "0") == "1"
 # CODER_MTP=1 turns it back on, e.g. to test a newer vLLM image.
 MTP = os.environ.get("CODER_MTP", "0") == "1"
 SERVE_ARGS = list(TIER["args"])
-if not MTP:
+if not MTP and "--speculative-config" in SERVE_ARGS:
     i = SERVE_ARGS.index("--speculative-config")
     del SERVE_ARGS[i : i + 2]
+NEMOTRON = TIER["family"] == "nemotron"
 
 # The tier is fixed at deploy time: inside the container the image env carries it.
 vllm_image = (
-    modal.Image.from_registry("vllm/vllm-openai:v0.28.0-ubuntu2404")
+    modal.Image.from_registry(TIER["image"])
     .entrypoint([])
     # Ubuntu 24.04 ships only python3; without `python` Modal cannot detect the interpreter.
     .run_commands("ln -sf /usr/bin/python3 /usr/bin/python")
@@ -198,8 +251,9 @@ def warmup():
         "model": MODEL_NAME,
         "messages": [{"role": "user", "content": "def fib(n):"}],
         "max_tokens": 16,
-        "chat_template_kwargs": {"enable_thinking": False},
     }
+    if NEMOTRON:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {"Authorization": f"Bearer {os.environ[API_KEY_ENV]}"}
     for _ in range(3):
         try:
@@ -230,7 +284,8 @@ def vllm_cmd() -> list[str]:
         f"{PORT}",
         "--middleware",
         "auth.BearerEverywhere",  # coder/auth.py: the key on every route, not only /v1/*
-        *COMMON_ARGS,
+        *BASE_ARGS,
+        *FAMILY_ARGS[TIER["family"]],
         *SERVE_ARGS,
     ]
 

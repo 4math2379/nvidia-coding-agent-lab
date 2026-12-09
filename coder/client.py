@@ -1,6 +1,6 @@
 """Check a deployed coder endpoint: health, models, tool calling, coding answer, throughput.
 
-  export CODER_URL=https://<workspace>--nemotron-coder-super-rtx-server.us-west.modal.direct
+  export CODER_URL=https://<workspace>--nemotron-coder-supervl-rtx-server.us-west.modal.direct
   export NEMOTRON_API_KEY=...
   python coder/client.py
   python coder/client.py "Write a TensorRT-LLM build command for a FP8 Llama checkpoint." --think
@@ -44,6 +44,20 @@ TOOLS = [
 ]
 
 
+def is_nemotron(model: str) -> bool:
+    return "nemotron" in model.lower()
+
+
+def template_body(model: str, think: bool) -> dict:
+    """Nemotron's reasoning switch. Mistral tokenizers (Devstral) refuse chat_template_kwargs with a 400."""
+    return {"chat_template_kwargs": {"enable_thinking": think}} if is_nemotron(model) else {}
+
+
+def sampling(model: str) -> dict:
+    """Model card settings: Nemotron 1.0 / 0.95 for agentic coding, Devstral 0.15."""
+    return {"temperature": 1.0, "top_p": 0.95} if is_nemotron(model) else {"temperature": 0.15}
+
+
 def wait_for_server(client: OpenAI, timeout: int = 40 * MINUTES) -> str:
     """Return the served model id; retry while Modal answers 503 (cold start)."""
     deadline = time.time() + timeout
@@ -64,7 +78,7 @@ def check_tool_call(client: OpenAI, model: str):
         messages=[{"role": "user", "content": "Which NVIDIA GPUs are on this machine? Use the tool."}],
         tools=TOOLS,
         max_tokens=1024,
-        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        extra_body=template_body(model, False),
     )
     calls = r.choices[0].message.tool_calls or []
     if not calls:
@@ -87,15 +101,13 @@ def stream_answer(client: OpenAI, model: str, prompt: str, think: bool, max_toke
     first = None
     n_chunks = 0
     finish = None
-    # Model card sampling: reasoning 1.0 / 0.95 for agentic coding.
     stream = client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
         max_tokens=max_tokens,
-        temperature=1.0,
-        top_p=0.95,
         stream=True,
-        extra_body={"chat_template_kwargs": {"enable_thinking": think}},
+        extra_body=template_body(model, think),
+        **sampling(model),
     )
     for chunk in stream:
         if not chunk.choices:
