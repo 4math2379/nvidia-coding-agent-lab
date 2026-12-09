@@ -29,9 +29,10 @@ rehearses the cluster setup.
 
 | Path | What it does |
 |---|---|
-| [`coder/serve.py`](coder/serve.py) | OpenAI-compatible vLLM endpoint on Modal. Three tiers: Nemotron 3 Super on 1× RTX PRO 6000 (~$3/h), on 1× B200, or Nemotron 3 Ultra on 4× B200. Scales to zero. |
+| [`coder/serve.py`](coder/serve.py) | OpenAI-compatible vLLM endpoint on Modal. Five tiers: Nemotron 3 Super, Nemotron 3.5 Super-VL or Mistral Devstral Small 2 on 1× RTX PRO 6000 (~$3/h), Super on 1× B200, or Nemotron 3 Ultra on 4× B200. Scales to zero. |
 | [`coder/auth.py`](coder/auth.py) | vLLM middleware: the bearer key on every route, not only `/v1/*` (used on Modal and on-prem). |
 | [`coder/client.py`](coder/client.py) | Smoke test for any OpenAI-compatible endpoint: health, tool calling, streamed answer, throughput, automatic retry. |
+| [`coder/load_test.py`](coder/load_test.py) | Load test: how many agent sessions one GPU serves at once, with agent-sized prompts. |
 | [`coder/ib_bench.py`](coder/ib_bench.py) | NCCL all-reduce across 2 × 8 GPUs with RDMA on Modal Clusters, to prove InfiniBand (`NET/IB` + `GDRDMA`) before serving. |
 | [`coder/serve_cluster.py`](coder/serve_cluster.py) | Experimental: Nemotron 3 Ultra BF16 across two 8× H200 nodes (tensor parallel inside a node, pipeline parallel over RDMA). |
 | [`coder/hermes/config.yaml`](coder/hermes/config.yaml) | A Hermes Agent profile (desktop app, CLI): the free NVIDIA API by default, your Modal or on-prem endpoint one `/model` away, and the NVIDIA docs MCP servers. |
@@ -105,6 +106,24 @@ The full deployment guide, with costs, cold-start timings and a troubleshooting 
 - One container at most (`max_containers=1`), which also caps the bill.
 - On-prem: mirrored images and weights, `HF_HUB_OFFLINE=1`, no outbound calls at runtime.
 
+## Sovereign use
+
+The same stack runs where code must never leave the site: the model on your own GPUs (or a
+national sovereign cloud), Hermes pointed at that endpoint only, agent commands in a container
+with no network, no telemetry, updates pinned and brought in by hand. Section 9.4 of the guide
+is the checklist; [`coder/hermes/config.yaml`](coder/hermes/config.yaml) ends with the matching
+hardening block.
+
+Models you can download and run offline (licences checked on 2026-12-09):
+
+| Model | Licence | One RTX PRO 6000? |
+|---|---|---|
+| Nemotron 3.5 Super-VL 120B-A12B (NVFP4) | [OpenMDW-1.1](https://openmdw.ai/license/1-1/), permissive | Yes, text only (`supervl-rtx`) |
+| Nemotron 3.5 Lightning 30B-A3B, Bolt 74B-A9B (24 GB GGUF) | OpenMDW-1.1 | Yes |
+| Nemotron 3 Super 120B-A12B (NVFP4) | [NVIDIA Nemotron Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/) | Yes (`super-rtx`) |
+| Nemotron 3 Ultra 550B-A55B (NVFP4) | OpenMDW-1.1 | No: 4× B200 |
+| Mistral Devstral Small 2 24B | Apache 2.0 | Yes (`devstral-rtx`) |
+
 ## Status
 
 The single-GPU endpoint, the client, the OpenCode setup and the free API path were tested end
@@ -112,8 +131,12 @@ to end. The Hermes profile was tested on 2026-12-08 with Hermes Agent 0.23.6: on
 Super-VL and Lightning answer and Super-VL runs a terminal tool call; on the Modal Super
 endpoint (one RTX PRO 6000), `/model modal-super` answers and runs a terminal tool call, at
 about 3 s per request; against a local stand-in for the endpoint, the Modal proxy headers also
-reach the server. `ib_bench.py` and `serve_cluster.py` are written against Modal's multi-node
-API but have not been run yet.
+reach the server. On 2026-12-09, Nemotron 3.5 Super-VL (`supervl-rtx`, now the default) passed
+the smoke test and the load test on one RTX PRO 6000: 16 agent sessions at once with
+~21,700-token prompts, median time to first token 1.7 s, 35 tokens/s per session, no errors.
+Mistral Devstral Small 2 (`devstral-rtx`) passed the same tests: 16 sessions, 1.8 s, 36 tokens/s
+per session (guide, section 4.4). `ib_bench.py` and `serve_cluster.py` are written against Modal's
+multi-node API but have not been run yet.
 
 NVIDIA, Nemotron, Modal, vLLM, Hugging Face, Hermes Agent and Nous Research names and logos
 belong to their owners; they are used here only to identify the technologies.

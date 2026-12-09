@@ -155,7 +155,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
       </ul>
     </section>
   </div>
-  <p class="foot">Measured on 2026-10-27: Super-VL 0.4 s to first token and 64 tok/s, Lightning 0.2 s and 98 tok/s, vLLM on an RTX PRO 6000 ~88 tok/s at $3.03/h. Code: <a href="https://github.com/4math2379/nvidia-coding-agent-lab">github.com/4math2379/nvidia-coding-agent-lab</a>.</p>
+  <p class="foot">Measured on 2026-10-27: Super-VL 0.4 s to first token and 64 tok/s, Lightning 0.2 s and 98 tok/s, vLLM on an RTX PRO 6000 ~88 tok/s at $3.03/h. On 2026-12-09: Super-VL on that card, 16 agent sessions at once, 1.7 s to first token and 35 tok/s each. Code: <a href="https://github.com/4math2379/nvidia-coding-agent-lab">github.com/4math2379/nvidia-coding-agent-lab</a>.</p>
 </div>
 
 <script>
@@ -212,7 +212,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
     ["proxy", 410, 450, 220, 86, "modal", "Modal proxy", ["HTTPS · us-west", "optional proxy token"]],
     ["autoscale", 410, 580, 220, 76, "modal", "Autoscaling", ["0 → 1 container", "stops after 5 min idle"]],
     ["secrets", 410, 700, 220, 80, "sec", "Modal Secrets", ["HF_TOKEN", "NEMOTRON_API_KEY"]],
-    ["vllm", 720, 482, 420, 160, "nv", "vLLM 0.28 · super-rtx tier", ["Nemotron 3 Super 120B NVFP4", "256k context · FP8 KV cache", "qwen3_coder tools · MTP off", "key on every route (auth.py)", "~88 tok/s · $3.03/h active"]],
+    ["vllm", 720, 482, 420, 160, "nv", "vLLM 0.32 · supervl-rtx tier", ["Nemotron 3.5 Super-VL 120B NVFP4", "256k context · text only · FP8 KV", "qwen3_coder tools · MTP off", "key on every route (auth.py)", "16 sessions · 35 tok/s each · $3.03/h"]],
     ["volumes", 720, 700, 260, 80, "modal", "Modal volumes", ["huggingface-cache", "vllm-cache"]],
     ["hf", 1260, 700, 300, 80, "modal", "Hugging Face Hub", ["NVFP4 weights · ~70 GB", "pinned revision"]],
     ["node0", 50, 910, 260, 100, "ib", "Node 0 · 8× H200", ["API :8000 · TP 8 NVLink", "the only node getting HTTP"]],

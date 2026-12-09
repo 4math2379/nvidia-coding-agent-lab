@@ -16,7 +16,7 @@ model:
   # streaming: false
 
 # Your own vLLM endpoints (OpenAI-compatible). Switch in a session with
-# `/model modal-super` or `/model onprem-super` (aliases below).
+# `/model modal-supervl` or `/model onprem-supervl` (aliases below).
 providers:
   # coder/serve.py on Modal: billed per second while the GPU runs.
   nemotron-modal:
@@ -24,14 +24,18 @@ providers:
     api: ${CODER_URL}/v1
     key_env: NEMOTRON_API_KEY
     transport: chat_completions
-    default_model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    default_model: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
     # No model listing: any request that reaches the Modal URL starts the GPU,
     # so opening the model picker must not call the endpoint.
     discover_models: false
     models:
       nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4:
         context_length: 262144
-      # Ultra: point CODER_URL at the nemotron-coder-ultra-b200 app first.
+      # Other tiers are other Modal apps: point CODER_URL at nemotron-coder-<tier> first.
+      nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4:
+        context_length: 262144
+      mistralai/Devstral-Small-2-24B-Instruct-2512:
+        context_length: 131072
       nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4:
         context_length: 262144
     # Only when the app was deployed with CODER_PROXY_AUTH=1: Modal's proxy then
@@ -46,11 +50,15 @@ providers:
     api: http://localhost:8000/v1
     key_env: NEMOTRON_API_KEY
     transport: chat_completions
-    default_model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    default_model: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
     discover_models: false
     models:
       nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4:
         context_length: 262144
+      nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4:
+        context_length: 262144
+      mistralai/Devstral-Small-2-24B-Instruct-2512:
+        context_length: 131072
 
 # Short names for `/model <alias>` and `hermes chat --model <alias>`.
 model_aliases:
@@ -67,11 +75,23 @@ model_aliases:
   modal-super:
     model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
     provider: custom:nemotron-modal
+  modal-supervl:
+    model: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
+    provider: custom:nemotron-modal
+  modal-devstral:
+    model: mistralai/Devstral-Small-2-24B-Instruct-2512
+    provider: custom:nemotron-modal
   modal-ultra:
     model: nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4
     provider: custom:nemotron-modal
   onprem-super:
     model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    provider: custom:nemotron-onprem
+  onprem-supervl:
+    model: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
+    provider: custom:nemotron-onprem
+  onprem-devstral:
+    model: mistralai/Devstral-Small-2-24B-Instruct-2512
     provider: custom:nemotron-onprem
 
 # Session titles on the fast model; every other side task uses the main model.
@@ -97,3 +117,23 @@ mcp_servers:
   nvidia-guardrails-docs:
     url: https://docs.nvidia.com/nemo/guardrails/_mcp/server
     enabled: false
+
+# Sites where nothing may leave the network (coder/README.md, section 9.4): set
+# model.provider to custom:nemotron-onprem and model.default to its model, point
+# auxiliary.title_generation at the same provider, delete the `nvidia` aliases and the
+# mcp_servers above (they are cloud services), then uncomment this block.
+# approvals:
+#   mode: manual              # every risky command waits for a person (smart: a model checks first)
+#   deny:
+#     - "git push --force*"
+#     - "*curl*|*sh*"
+# terminal:
+#   backend: docker           # agent commands run in a container...
+#   docker_network: false     # ...with no network at all (--network=none)
+# updates:
+#   check: false              # no update checks from the CLI; the Desktop app updates itself
+#                             # anyway, so pin its version and block its update host instead
+# telemetry:
+#   shared_metrics:
+#     enabled: false          # the defaults, written out so a security review can see them
+#     send: false
