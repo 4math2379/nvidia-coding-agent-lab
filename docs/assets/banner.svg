@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
 <title id="t">NVIDIA Coding Agent Lab</title>
-<desc id="d">Banner: the lab's architecture in miniature (Hermes Agent and OpenCode, the free NVIDIA API, the NVIDIA docs MCP servers, vLLM serving Nemotron 3 on Modal GPUs, the InfiniBand lab and the on-prem target) next to the project title and its technologies.</desc>
+<desc id="d">Banner: the lab's architecture in miniature (Hermes Agent and OpenCode, the free NVIDIA API, the NVIDIA docs MCP servers, vLLM serving Nemotron and Mistral Devstral on Modal GPUs, the InfiniBand lab and the on-prem target) next to the project title and its technologies.</desc>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b100d"/><stop offset="0.55" stop-color="#0f1712"/><stop offset="1" stop-color="#132211"/></linearGradient>
 <radialGradient id="glow" cx="0.76" cy="0.5" r="0.45"><stop offset="0" stop-color="#76b900" stop-opacity="0.28"/><stop offset="1" stop-color="#76b900" stop-opacity="0"/></radialGradient>
@@ -45,23 +45,23 @@ text { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; 
 <!-- Title block -->
 <text class="kicker" x="64" y="98">NEMOTRON · vLLM · MODAL · ON-PREM</text>
 <text class="title" x="62" y="162"><tspan class="accent">NVIDIA</tspan> Coding Agent Lab</text>
-<text class="tag" x="64" y="208">Nemotron served with vLLM on Modal serverless GPUs,</text>
+<text class="tag" x="64" y="208">Nemotron and Devstral served with vLLM on Modal GPUs,</text>
 <text class="tag" x="64" y="236">wired into Hermes and OpenCode, ready to move on-prem.</text>
 
 <g transform="translate(64 266)">
-  <rect x="0" y="0" width="186" height="34" rx="17" fill="#76b900" fill-opacity="0.16" stroke="#76b900" stroke-opacity="0.7"/>
-  <text class="chip" x="93" y="22" text-anchor="middle">Nemotron 3 Super · Ultra</text>
-  <rect x="196" y="0" width="94" height="34" rx="17" fill="#6a9cf5" fill-opacity="0.14" stroke="#6a9cf5" stroke-opacity="0.7"/>
-  <text class="chip" x="243" y="22" text-anchor="middle">vLLM 0.28</text>
-  <rect x="300" y="0" width="76" height="34" rx="17" fill="#b7c1ba" fill-opacity="0.12" stroke="#b7c1ba" stroke-opacity="0.6"/>
-  <text class="chip" x="338" y="22" text-anchor="middle">Modal</text>
-  <rect x="386" y="0" width="146" height="34" rx="17" fill="#f5a742" fill-opacity="0.14" stroke="#f5a742" stroke-opacity="0.7"/>
-  <text class="chip" x="459" y="22" text-anchor="middle">NVIDIA docs MCP</text>
-  <rect x="542" y="0" width="140" height="34" rx="17" fill="#a98bfa" fill-opacity="0.14" stroke="#a98bfa" stroke-opacity="0.7"/>
-  <text class="chip" x="612" y="22" text-anchor="middle">InfiniBand RDMA</text>
+  <rect x="0" y="0" width="144" height="34" rx="17" fill="#76b900" fill-opacity="0.16" stroke="#76b900" stroke-opacity="0.7"/>
+  <text class="chip" x="72" y="22" text-anchor="middle">Nemotron 3 · 3.5</text>
+  <rect x="154" y="0" width="92" height="34" rx="17" fill="#e8655a" fill-opacity="0.14" stroke="#e8655a" stroke-opacity="0.7"/>
+  <text class="chip" x="200" y="22" text-anchor="middle">Devstral</text>
+  <rect x="256" y="0" width="68" height="34" rx="17" fill="#6a9cf5" fill-opacity="0.14" stroke="#6a9cf5" stroke-opacity="0.7"/>
+  <text class="chip" x="290" y="22" text-anchor="middle">vLLM</text>
+  <rect x="334" y="0" width="146" height="34" rx="17" fill="#f5a742" fill-opacity="0.14" stroke="#f5a742" stroke-opacity="0.7"/>
+  <text class="chip" x="407" y="22" text-anchor="middle">NVIDIA docs MCP</text>
+  <rect x="490" y="0" width="140" height="34" rx="17" fill="#a98bfa" fill-opacity="0.14" stroke="#a98bfa" stroke-opacity="0.7"/>
+  <text class="chip" x="560" y="22" text-anchor="middle">InfiniBand RDMA</text>
 </g>
 
-<text class="stat" x="64" y="346">~88 tok/s on 1× RTX PRO 6000  ·  ~$3/h, scales to zero  ·  API key on every route</text>
+<text class="stat" x="64" y="346">16 agent sessions on 1× RTX PRO 6000  ·  ~$3/h, scales to zero  ·  API key on every route</text>
 
 <!-- Architecture in miniature: same flow colours as the animated page -->
 <path class="flow" d="M972 77 H1066" stroke="#5fd16e" marker-end="url(#a-inf)"/>
@@ -88,10 +88,10 @@ text { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; 
 </g>
 <g class="node">
   <rect x="812" y="158" width="240" height="104" rx="14" stroke="#76b900" stroke-width="2.5"/>
-  <text class="nt" x="830" y="186">vLLM · Nemotron 3</text>
-  <text class="ns" x="830" y="206">Modal · scales to zero</text>
-  <text class="ns" x="830" y="223">RTX PRO 6000 · B200</text>
-  <text class="ns" x="830" y="240">key on every route</text>
+  <text class="nt" x="830" y="186">vLLM · Nemotron 3.5</text>
+  <text class="ns" x="830" y="206">+ Mistral Devstral</text>
+  <text class="ns" x="830" y="223">Modal · scales to zero</text>
+  <text class="ns" x="830" y="240">RTX PRO 6000 · B200</text>
   <!-- GPU chip -->
   <g transform="translate(1004 176)" fill="none" stroke="#76b900" stroke-width="1.6">
     <rect x="0" y="0" width="34" height="34" rx="4" fill="#76b900" fill-opacity="0.15"/>
