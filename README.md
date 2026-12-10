@@ -140,3 +140,8 @@ multi-node API but have not been run yet.
 
 NVIDIA, Nemotron, Modal, vLLM, Hugging Face, Hermes Agent and Nous Research names and logos
 belong to their owners; they are used here only to identify the technologies.
+
+## License
+
+[MIT](LICENSE). The models are not part of this repository: each keeps its own licence (see the
+table in [Sovereign use](#sovereign-use)).
